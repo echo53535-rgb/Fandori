@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createDemoRepository} from "./demo-repository.ts";
+import {demoProject, demoProfiles} from "./demo-data.ts";
+const project = {projectId: "aot-demo"};
+const canon = {...project, universeId: "canon"};
+const au = {...project, universeId: "survey-au"};
+
+test("reads domain records without leaking presentation metadata", async () => {
+  const repo = createDemoRepository();
+  assert.deepEqual(await repo.getProject(project), {id: "aot-demo", name: demoProject.name, type: "Fanfiction"});
+  assert.equal((await repo.listProjectSources(project))[0].projectId, project.projectId);
+  const universes = await repo.listUniverses(project);
+  assert.equal(universes.length, 2);
+  assert.equal("tone" in universes[0], false);
+  const characters = await repo.listCharacters(project);
+  assert.equal(characters.length, 4);
+  assert.equal("color" in characters[0], false);
+  assert.equal("initial" in characters[0], false);
+});
+test("reads distinct Universe profiles and pinned base provenance", async () => {
+  const repo = createDemoRepository();
+  assert.equal((await repo.listCharacterProfiles(canon)).length, 4);
+  assert.equal((await repo.listCharacterProfiles(au)).length, 4);
+  const original = await repo.getResolvedCharacterProfile(canon, "eren");
+  const alternate = await repo.getResolvedCharacterProfile(au, "eren");
+  assert.notEqual(original.profile.id, alternate.profile.id);
+  assert.equal(original.fields.background.source, "canon");
+  assert.equal(alternate.fields.background.source, "user");
+  assert.match(alternate.fields.background.text, /母亲仍在世/);
+  assert.equal(alternate.baseVersion.id, alternate.profile.baseVersionId);
+  assert.equal(alternate.fields.speech.inherited, true);
+  assert.deepEqual(await repo.getBaseVersion(project, alternate.baseVersion.id), alternate.baseVersion);
+});
+test("unknown project cannot return records using valid Demo IDs", async () => {
+  const repo = createDemoRepository();
+  const other = {projectId: "another-project"};
+  const scope = {...other, universeId: "canon"};
+  assert.equal(await repo.getProject(other), null);
+  assert.deepEqual(await repo.listProjectSources(other), []);
+  assert.deepEqual(await repo.listUniverses(other), []);
+  assert.deepEqual(await repo.listCharacters(other), []);
+  assert.equal(await repo.getUniverse(scope), null);
+  assert.deepEqual(await repo.listCharacterProfiles(scope), []);
+  assert.equal(await repo.getCharacterProfile(scope, "eren"), null);
+  assert.equal(await repo.getResolvedCharacterProfile(scope, "eren"), null);
+  assert.equal(await repo.getBaseVersion(other, "eren-base-v1"), null);
+});
+test("missing world or character returns null without a Canon fallback", async () => {
+  const repo = createDemoRepository();
+  const missing = {...project, universeId: "unknown-au"};
+  assert.equal(await repo.getUniverse(missing), null);
+  assert.deepEqual(await repo.listCharacterProfiles(missing), []);
+  assert.equal(await repo.getResolvedCharacterProfile(missing, "eren"), null);
+  assert.equal(await repo.getCharacterProfile(au, "not-in-demo"), null);
+  assert.equal(await repo.getResolvedCharacterProfile(au, "not-in-demo"), null);
+  assert.equal(await repo.getBaseVersion(project, "missing-base"), null);
+});
+test("caller mutations cannot change seed or future reads from either instance", async () => {
+  const snapshot = JSON.stringify(demoProfiles);
+  const repo = createDemoRepository();
+  const another = createDemoRepository();
+  const result = await repo.getResolvedCharacterProfile(au, "eren");
+  result.profile.overrides.background.text = "changed";
+  result.baseVersion.fields.speech.text = "changed";
+  result.fields.background.text = "changed";
+  const characters = await repo.listCharacters(project);
+  characters[0].name = "changed";
+  const universes = await repo.listUniverses(project);
+  universes[0].premise = "changed";
+  const fresh = await repo.getResolvedCharacterProfile(au, "eren");
+  assert.match(fresh.fields.background.text, /母亲仍在世/);
+  assert.deepEqual(await another.getResolvedCharacterProfile(au, "eren"), fresh);
+  assert.equal(JSON.stringify(demoProfiles), snapshot);
+  assert.notEqual((await repo.listCharacters(project))[0].name, "changed");
+  assert.notEqual((await repo.getUniverse(canon)).premise, "changed");
+});

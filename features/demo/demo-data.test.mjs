@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {demoCharacters, demoProfiles, demoBaseVersions, getDemoProfile, resolveProfile, isUniverseId} from "./demo-data.ts";
+
+test("every Universe has one independent profile per character",()=>{assert.equal(demoProfiles.length,8);assert.equal(new Set(demoProfiles.map(p=>p.universeId+":"+p.characterId)).size,8);for(const c of demoCharacters)for(const u of ["canon","survey-au"])assert.equal(getDemoProfile(u,c.id).universeId,u);});
+test("AU background does not inherit canon history",()=>{const canon=resolveProfile(getDemoProfile("canon","eren"));const au=resolveProfile(getDemoProfile("survey-au","eren"));assert.equal(canon.background.source,"canon");assert.equal(au.background.source,"user");assert.match(au.background.text,/母亲仍在世/);assert.notEqual(au.background.text,canon.background.text);assert.equal(resolveProfile(getDemoProfile("survey-au","mikasa")).speech.inherited,false);});
+test("base speech is inherited with provenance",()=>{const p=resolveProfile(getDemoProfile("canon","armin"));assert.equal(p.speech.inherited,true);assert.equal(p.speech.source,"interpretation");});
+test("clear is not inherit and input is not mutated",()=>{const original=getDemoProfile("canon","eren");const snapshot=JSON.stringify(original);const cleared=resolveProfile({...original,clearedFields:["speech"]});assert.equal(cleared.speech,undefined);assert.equal(JSON.stringify(original),snapshot);});
+test("wrong character base version is rejected",()=>{assert.throws(()=>resolveProfile({...getDemoProfile("canon","eren"),baseVersionId:"armin-base-v1"}));});
+test("adding a new base version does not update old profiles",()=>{const old=resolveProfile(getDemoProfile("canon","eren"));const bases=[...demoBaseVersions,{id:"eren-base-v2",projectId:"aot-demo",characterId:"eren",version:2,fields:{speech:{text:"new voice",source:"user"}}}];assert.deepEqual(resolveProfile(getDemoProfile("canon","eren"),bases),old);});
+test("invalid Universe identifiers are not accepted",()=>{assert.equal(isUniverseId("canon"),true);assert.equal(isUniverseId("survey-au"),true);assert.equal(isUniverseId("other-project"),false);assert.equal(isUniverseId(null),false);});
