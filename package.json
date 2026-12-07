@@ -1,0 +1,45 @@
+{
+  "name": "fandori",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --conditions=react-server --experimental-strip-types --test features/demo/demo-data.test.mjs features/demo/demo-repository.test.mjs lib/domain/resolve-profile.test.mjs features/workspace/workspace-data.test.mjs lib/data/product-store.test.mjs lib/agent/agent.test.mjs lib/agent/providers/gemini-provider.test.mjs lib/agent/providers/ark-provider.test.mjs",
+    "test:http": "node --experimental-strip-types tests/integration/product-http.mjs",
+    "test:agent:live": "node --conditions=react-server --experimental-strip-types tests/integration/agent-live.mjs",
+    "test:agent:http": "node --conditions=react-server --experimental-strip-types tests/integration/agent-http.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.7.0",
+    "@radix-ui/react-slot": "1.5.1",
+    "@xyflow/react": "^13.0.3",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "fast-xml-parser": "^5.12.1",
+    "fflate": "^0.8.3",
+    "lucide-react": "1.88.0",
+    "next": "16.5.0",
+    "next-intl": "4.16.3",
+    "openai": "^7.71.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "tailwind-merge": "^3.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.39.1",
+    "eslint-config-next": "16.5.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "~5.9.3"
+  },
+  "type": "module"
+}
